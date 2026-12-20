@@ -198,4 +198,73 @@ class MergeEngineTest {
         assertThat(MergeEngine.firstNamesCompatible("Rosa", "Imani")).isFalse();
         assertThat(MergeEngine.firstNamesCompatible("Al", "Alejandro")).isFalse();
     }
+
+    // ---- v1 -> v2 overlap ------------------------------------------------------------------
+
+    private static MemberRow v2(MemberRow r, String first, String last, int birthYear, OptOut optOut,
+                                LocalDate deceased, String careManager) {
+        return new MemberRow(r.memberId(), SNAPSHOT.plusDays(5), first, last, null, birthYear, "en", r.phoneE164(),
+                careManager, r.riskScore(), r.openGaps(), null, null, optOut, deceased, Set.of(),
+                "v2-" + r.rowHash(), MemberRow.V2);
+    }
+
+    @Test
+    void sameMemberInV1AndV2IsOneGoldenRecordWithNewerV2Values() {
+        MemberRow v1 = kate();
+        MemberRow v2 = v2(v1, "Katherine", "Ibarra", 1953, OptOut.NOT_OPTED_OUT, null, "Brooks T.");
+
+        List<GoldenMember> a = engine.merge(List.of(v1, v2), List.of(), List.of());
+        List<GoldenMember> b = engine.merge(List.of(v2, v1), List.of(), List.of());
+
+        assertThat(a).isEqualTo(b).hasSize(1);
+        GoldenMember g = a.getFirst();
+        assertThat(g.sourceRowHashes()).hasSize(2);
+        assertThat(g.careManager()).isEqualTo("Brooks T.");
+        assertThat(g.dataQualityFlags()).doesNotContain(MergeEngine.V2_IDENTITY_MISMATCH);
+    }
+
+    @Test
+    void v2RowNamingADifferentPersonUnderTheSameIdIsQuarantinedNotMerged() {
+        MemberRow v1 = kate();
+        MemberRow other = v2(v1, "Rosa", "Lindqvist", 1951, OptOut.NOT_OPTED_OUT, null, "Brooks T.");
+        GoldenMember before = engine.merge(List.of(v1), List.of(), List.of()).getFirst();
+
+        List<GoldenMember> a = engine.merge(List.of(v1, other), List.of(), List.of());
+        List<GoldenMember> b = engine.merge(List.of(other, v1), List.of(), List.of());
+
+        assertThat(a).isEqualTo(b).hasSize(1);
+        GoldenMember g = a.getFirst();
+        assertThat(g.firstName()).isEqualTo("Kate");
+        assertThat(g.lastName()).isEqualTo("Ibarra");
+        assertThat(g.careManager()).isEqualTo(before.careManager());
+        assertThat(g.priority()).isEqualTo(before.priority());
+        assertThat(g.sourceRowHashes()).isEqualTo(before.sourceRowHashes());
+        assertThat(g.dataQualityFlags()).contains(MergeEngine.V2_IDENTITY_MISMATCH);
+        assertThat(g.contactability().doNotContact()).isFalse();
+    }
+
+    @Test
+    void quarantinedV2RowWithRevokedConsentOrDeathHoldsContact() {
+        MemberRow v1 = kate();
+        GoldenMember revoked = engine.merge(List.of(v1,
+                v2(v1, "Harold", "Okafor", 1948, OptOut.OPTED_OUT, null, "Jackson D.")), List.of(), List.of()).getFirst();
+        GoldenMember deceased = engine.merge(List.of(v1,
+                v2(v1, "Tomas", "Reyes", 1953, OptOut.NOT_OPTED_OUT, LocalDate.parse("2026-12-08"), "Jackson D.")),
+                List.of(), List.of()).getFirst();
+
+        for (GoldenMember g : List.of(revoked, deceased)) {
+            assertThat(g.firstName()).isEqualTo("Kate");
+            assertThat(g.contactability().doNotContact()).isTrue();
+            assertThat(g.contactability().reasons()).containsExactly(MergeEngine.V2_RESTRICTION_HELD);
+            assertThat(g.priority().score()).isNull();
+        }
+    }
+
+    @Test
+    void v2OnlyMemberBecomesItsOwnGoldenRecord() {
+        MemberRow onlyV2 = v2(row("SYN-M-900417", "Signe", "Halvorsen", 1960, "+12185550163", "Dube N.", 1.0,
+                List.of("COL-E"), null, OptOut.NOT_OPTED_OUT), "Signe", "Halvorsen", 1960, OptOut.NOT_OPTED_OUT, null, "Dube N.");
+        List<GoldenMember> g = engine.merge(List.of(kate(), onlyV2), List.of(), List.of());
+        assertThat(g).extracting(GoldenMember::goldenId).containsExactly("SYN-M-070894", "SYN-M-900417");
+    }
 }

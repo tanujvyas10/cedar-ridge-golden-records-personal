@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "2.0",
+  "extractedAt": "2026-12-15T23:00:00Z",
+  "members": [
+    {"memberId": "SYN-M-720246", "name": {"given": "Rosa", "family": "Lindqvist"}, "birthYear": 1951, "lang": "es", "contact": {"phone": "701-555-0142"}, "assignedCareManager": "Jackson D.", "riskScore": "2.41", "gaps": ["GSD", "EED"], "lastContact": {"at": "2026-11-02T15:10:00-06:00", "outcome": "voicemail"}, "consent": {"outreach": "granted"}, "deceasedOn": null},
+    {"memberId": "SYN-M-316610", "name": {"given": "Harold", "family": "Okafor"}, "birthYear": 1948, "lang": "en", "contact": {"phone": "612-555-0187"}, "assignedCareManager": "Jackson D.", "riskScore": "1.97", "gaps": ["COL-E", "GSD"], "lastContact": {"at": null, "outcome": null}, "consent": {"outreach": "revoked"}, "deceasedOn": null},
+    {"memberId": "SYN-M-431684", "name": {"given": "Ines", "family": "Varga"}, "birthYear": 1956, "lang": "en", "contact": {"phone": "605-555-0119"}, "assignedCareManager": "Brooks T.", "riskScore": "1.88", "gaps": ["EED"], "lastContact": {"at": "2026-12-01T14:00:00Z", "outcome": "reached"}, "consent": {"outreach": "granted"}, "deceasedOn": null},
+    {"memberId": "SYN-M-530524", "name": {"given": "Tomas", "family": "Reyes"}, "birthYear": 1953, "lang": "es", "contact": {"phone": ""}, "assignedCareManager": "Jackson D.", "riskScore": "1.75", "gaps": ["GSD", "COL-E"], "lastContact": {"at": "2026-10-20T09:30:00-05:00", "outcome": "wrong_number"}, "consent": {"outreach": "granted"}, "deceasedOn": "2026-12-08"},
+    {"memberId": "SYN-M-900417", "name": {"given": "Signe", "family": "Halvorsen"}, "birthYear": 1960, "lang": "en", "contact": {"phone": "218-555-0163"}, "assignedCareManager": "Dube N.", "riskScore": "1.32", "gaps": ["COL-E"], "lastContact": {"at": null, "outcome": null}, "consent": {"outreach": "granted"}, "deceasedOn": null},
+    {"memberId": "SYN-M-900418", "name": {"given": "Abdi", "family": "Warsame"}, "birthYear": 1958, "lang": "so", "contact": {"phone": "612-555-0175"}, "assignedCareManager": "Farouk S.", "riskScore": "2.05", "gaps": ["GSD", "EED", "COL-E"], "lastContact": {"at": "2026-11-28T16:45:00Z", "outcome": "reached"}, "consent": {"outreach": "granted"}, "deceasedOn": null}
+  ]
+}

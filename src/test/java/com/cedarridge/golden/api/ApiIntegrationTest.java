@@ -35,7 +35,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Boots the real app against in-memory H2 with the bundled exports seeded on startup. */
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:golden-${random.uuid};MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH")
+// v1-only seed: this class is the regression proof that v1 behaviour is unchanged by the v2 reader.
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:golden-${random.uuid};MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH",
+        "app.seed.include-v2=false"})
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 class ApiIntegrationTest {

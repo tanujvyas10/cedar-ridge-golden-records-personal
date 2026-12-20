@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -49,7 +50,11 @@ public class IngestService {
     private final MergeEngine engine = new MergeEngine();
     private final Map<String, ReentrantLock> tenantLocks = new ConcurrentHashMap<>();
 
-    public IngestService(GoldenStore store, TransactionTemplate tx, ObjectMapper mapper, MeterRegistry metrics) {
+    private final boolean v2Enabled;
+
+    public IngestService(GoldenStore store, TransactionTemplate tx, ObjectMapper mapper, MeterRegistry metrics,
+                         @Value("${app.ingest.v2-enabled:true}") boolean v2Enabled) {
+        this.v2Enabled = v2Enabled;
         this.store = store;
         this.tx = tx;
         this.mapper = mapper;
@@ -71,14 +76,38 @@ public class IngestService {
 
     // ---- members -----------------------------------------------------------------------
 
+    /**
+     * Accepts a page of either export version on the same endpoint:
+     * v1 {snapshot_date, data[]} or v2 {schemaVersion "2.x", extractedAt, members[]}.
+     * Rows are detected one by one, so a drop that mixes both versions is fine.
+     */
     public IngestResult ingestMembers(String tenant, String sourceName, JsonNode envelope) {
-        JsonNode data = envelope == null ? null : envelope.get("data");
-        if (data == null || !data.isArray()) {
-            throw new InvalidPayloadException("expected an object with a 'data' array");
+        if (envelope == null || !envelope.isObject()) {
+            throw new InvalidPayloadException("expected a member export object");
         }
-        LocalDate snapshot = parseDate(envelope.get("snapshot_date"));
+        boolean v2File = envelope.has("members") || envelope.has("schemaVersion");
+        JsonNode data = envelope.get(v2File ? "members" : "data");
+        if (data == null || !data.isArray()) {
+            throw new InvalidPayloadException(v2File ? "expected an object with a 'members' array"
+                    : "expected an object with a 'data' array");
+        }
+        if (v2File) {
+            String version = text(envelope, "schemaVersion");
+            if (version == null || !version.startsWith("2.")) {
+                throw new InvalidPayloadException("unsupported schemaVersion; this reader handles 2.x");
+            }
+        }
+        LocalDate snapshot = v2File ? V2MemberAdapter.snapshotDate(envelope) : parseDate(envelope.get("snapshot_date"));
         if (snapshot == null) {
-            throw new InvalidPayloadException("snapshot_date (YYYY-MM-DD) is required");
+            throw new InvalidPayloadException(v2File ? "extractedAt (ISO-8601 with offset) is required"
+                    : "snapshot_date (YYYY-MM-DD) is required");
+        }
+        if (!v2Enabled) {
+            for (JsonNode row : data) {
+                if (V2MemberAdapter.isV2Row(row)) {
+                    throw new InvalidPayloadException("member export v2 reader is disabled (app.ingest.v2-enabled=false)");
+                }
+            }
         }
         return withTenantLock(tenant, () -> tx.execute(status -> {
             String fileHash = Hashing.rowHash("members", envelope);
@@ -88,15 +117,18 @@ public class IngestService {
             long batchId = store.createBatch(tenant, "members", sourceName, fileHash, "RUNNING");
             int fresh = 0, dup = 0, rejected = 0;
             for (JsonNode row : data) {
-                String rowHash = Hashing.rowHash("member|" + snapshot, row);
+                String version = V2MemberAdapter.isV2Row(row) ? MemberRow.V2 : MemberRow.V1;
+                // v1 keeps its original hash scope so rows stored before v2 existed still dedupe.
+                String scope = MemberRow.V1.equals(version) ? "member|" : "member-v2|";
+                String rowHash = Hashing.rowHash(scope + snapshot, row);
                 String raw = Hashing.canonicalJson(row);
-                switch (MemberNormalizer.normalize(row, snapshot, rowHash)) {
+                switch (MemberNormalizer.normalize(row, snapshot, rowHash, version)) {
                     case Rejected r -> {
-                        store.insertDeadLetter(tenant, rowHash, "member", r.reason(), raw, batchId);
+                        store.insertDeadLetter(tenant, rowHash, MemberRow.V1.equals(version) ? "member" : "member-v2", r.reason(), raw, batchId);
                         rejected++;
                     }
                     case Accepted a -> {
-                        if (store.insertMemberRow(tenant, rowHash, a.row().memberId(), snapshot, raw, batchId)) {
+                        if (store.insertMemberRow(tenant, rowHash, a.row().memberId(), snapshot, raw, batchId, version)) {
                             fresh++;
                         } else {
                             dup++;
@@ -109,6 +141,14 @@ public class IngestService {
                 recompute(tenant);
             }
             return finish(tenant, "members", new IngestResult(batchId, "COMPLETED", data.size(), fresh, dup, rejected));
+        }));
+    }
+
+    /** Rebuilds golden records from stored rows; used after flipping the v2 reader flag. */
+    public void recomputeNow(String tenant) {
+        withTenantLock(tenant, () -> tx.execute(status -> {
+            recompute(tenant);
+            return null;
         }));
     }
 
@@ -186,7 +226,11 @@ public class IngestService {
         List<StoredMemberRow> stored = store.memberRows(tenant);
         List<MemberRow> rows = new ArrayList<>(stored.size());
         for (StoredMemberRow s : stored) {
-            if (MemberNormalizer.normalize(readTree(s.rawJson()), s.snapshotDate(), s.rowHash()) instanceof Accepted a) {
+            if (MemberRow.V2.equals(s.schemaVersion()) && !v2Enabled) {
+                continue; // reader switched off: v2 rows stay stored but stop influencing golden records
+            }
+            if (MemberNormalizer.normalize(readTree(s.rawJson()), s.snapshotDate(), s.rowHash(), s.schemaVersion())
+                    instanceof Accepted a) {
                 rows.add(a.row());
             }
         }

@@ -43,10 +43,16 @@ public final class MergeEngine {
             .thenComparing(MemberRow::memberId)
             .thenComparing(MemberRow::rowHash);
 
+    /** Data-quality flag on a golden record whose ID arrived in v2 describing a different person. */
+    public static final String V2_IDENTITY_MISMATCH = "v2_row_identity_mismatch_quarantined";
+    /** Do-not-contact reason: a quarantined v2 row for this ID says consent revoked or deceased. */
+    public static final String V2_RESTRICTION_HELD = "v2_restriction_held_pending_identity_review";
+
     public List<GoldenMember> merge(Collection<MemberRow> rows, Collection<OutcomeEvent> outcomes,
                                     Collection<ClaimRow> claims) {
         Map<String, List<MemberRow>> rowsById = rows.stream()
                 .collect(Collectors.groupingBy(MemberRow::memberId, TreeMap::new, Collectors.toList()));
+        Map<String, List<MemberRow>> quarantinedIds = quarantineV2IdentityMismatches(rowsById);
         Map<String, MemberRow> representative = new TreeMap<>();
         rowsById.forEach((id, idRows) -> representative.put(id, idRows.stream().sorted(RANK).findFirst().orElseThrow()));
 
@@ -57,10 +63,45 @@ public final class MergeEngine {
 
         List<GoldenMember> result = new ArrayList<>();
         for (List<String> cluster : cluster(representative)) {
-            result.add(buildGolden(cluster, rowsById, representative, outcomesById, claimsById));
+            result.add(buildGolden(cluster, rowsById, representative, outcomesById, claimsById, quarantinedIds));
         }
         result.sort(Comparator.comparing(GoldenMember::goldenId));
         return result;
+    }
+
+    // ---- v1 -> v2 overlap guard ------------------------------------------------------------
+
+    /**
+     * During the v1 -> v2 overlap the v1 rows are the identity anchor for a member ID. A v2 row for
+     * the same ID that names a different person (last name, birth year or first name disagree) is
+     * not merged and does not override anything: it is dropped from the merge input and the golden
+     * record is flagged for review. Depends only on the row set, so arrival order is irrelevant.
+     * Mutates {@code rowsById}; returns the quarantined rows by ID.
+     */
+    private static Map<String, List<MemberRow>> quarantineV2IdentityMismatches(Map<String, List<MemberRow>> rowsById) {
+        Map<String, List<MemberRow>> quarantined = new TreeMap<>();
+        rowsById.replaceAll((id, idRows) -> {
+            List<MemberRow> anchors = idRows.stream().filter(r -> !MemberRow.V2.equals(r.schemaVersion())).toList();
+            if (anchors.isEmpty() || anchors.size() == idRows.size()) {
+                return idRows;
+            }
+            List<MemberRow> kept = idRows.stream()
+                    .filter(r -> !MemberRow.V2.equals(r.schemaVersion())
+                            || anchors.stream().anyMatch(a -> samePerson(a, r)))
+                    .toList();
+            if (kept.size() != idRows.size()) {
+                quarantined.put(id, idRows.stream().filter(r -> !kept.contains(r)).toList());
+            }
+            return kept;
+        });
+        return quarantined;
+    }
+
+    static boolean samePerson(MemberRow a, MemberRow b) {
+        return a.lastName() != null && b.lastName() != null
+                && a.lastName().trim().equalsIgnoreCase(b.lastName().trim())
+                && Objects.equals(a.birthYear(), b.birthYear())
+                && firstNamesCompatible(a.firstName(), b.firstName());
     }
 
     // ---- matching -------------------------------------------------------------------------
@@ -109,7 +150,8 @@ public final class MergeEngine {
     private GoldenMember buildGolden(List<String> clusterIds, Map<String, List<MemberRow>> rowsById,
                                      Map<String, MemberRow> representative,
                                      Map<String, List<OutcomeEvent>> outcomesById,
-                                     Map<String, List<ClaimRow>> claimsById) {
+                                     Map<String, List<ClaimRow>> claimsById,
+                                     Map<String, List<MemberRow>> quarantinedIds) {
         List<MemberRow> ranked = clusterIds.stream().map(representative::get).sorted(RANK).toList();
         LocalDate asOf = ranked.getFirst().snapshotDate();
         List<MemberRow> current = ranked.stream().filter(r -> r.snapshotDate().equals(asOf)).toList();
@@ -146,6 +188,12 @@ public final class MergeEngine {
         if (allRows.stream().anyMatch(r -> r.deceasedDate() != null)) {
             dncReasons.add("deceased");
         }
+        // We cannot tell which person a conflicting v2 row is about; a revoked consent or death
+        // notice is never silently dropped. Wrongly holding a call is recoverable, the reverse is not.
+        if (clusterIds.stream().flatMap(id -> quarantinedIds.getOrDefault(id, List.of()).stream())
+                .anyMatch(r -> r.optOut() == OptOut.OPTED_OUT || r.deceasedDate() != null)) {
+            dncReasons.add(V2_RESTRICTION_HELD);
+        }
         boolean doNotContact = !dncReasons.isEmpty();
         boolean phoneDialable = phone != null;
         Instant lastContactAt = lastContact == null ? null : lastContact.at();
@@ -155,6 +203,9 @@ public final class MergeEngine {
         allRows.forEach(r -> flags.addAll(r.dataQualityFlags()));
         if (clusterIds.size() > 1) {
             flags.add("merged_duplicate_member_ids");
+        }
+        if (clusterIds.stream().anyMatch(quarantinedIds::containsKey)) {
+            flags.add(V2_IDENTITY_MISMATCH);
         }
 
         List<Conflict> conflicts = conflicts(current);

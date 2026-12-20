@@ -28,7 +28,7 @@ public class GoldenStore {
         this.mapper = mapper;
     }
 
-    public record StoredMemberRow(String rowHash, String memberId, LocalDate snapshotDate, String rawJson) {
+    public record StoredMemberRow(String rowHash, String memberId, LocalDate snapshotDate, String rawJson, String schemaVersion) {
     }
 
     public record BatchSummary(long id, String kind, String sourceName, String status, int rowsReceived,
@@ -73,12 +73,14 @@ public class GoldenStore {
 
     // ---- idempotent inserts: insert-if-absent, with the unique constraint as backstop ----
 
-    public boolean insertMemberRow(String tenant, String rowHash, String memberId, LocalDate snapshot, String raw, long batchId) {
+    public boolean insertMemberRow(String tenant, String rowHash, String memberId, LocalDate snapshot, String raw,
+                                   long batchId, String schemaVersion) {
         return jdbc.sql("""
-                        INSERT INTO source_member_row (tenant_id, row_hash, member_id, snapshot_date, raw_json, batch_id, ingested_at)
-                        SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS
+                        INSERT INTO source_member_row (tenant_id, row_hash, member_id, snapshot_date, raw_json, batch_id,
+                                                       ingested_at, schema_version)
+                        SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS
                             (SELECT 1 FROM source_member_row WHERE tenant_id = ? AND row_hash = ?)""")
-                .params(tenant, rowHash, memberId, snapshot, raw, batchId, now(), tenant, rowHash)
+                .params(tenant, rowHash, memberId, snapshot, raw, batchId, now(), schemaVersion, tenant, rowHash)
                 .update() == 1;
     }
 
@@ -114,11 +116,20 @@ public class GoldenStore {
     // ---- merge inputs ------------------------------------------------------------------
 
     public List<StoredMemberRow> memberRows(String tenant) {
-        return jdbc.sql("SELECT row_hash, member_id, snapshot_date, raw_json FROM source_member_row WHERE tenant_id = ?")
+        return jdbc.sql("SELECT row_hash, member_id, snapshot_date, raw_json, schema_version FROM source_member_row WHERE tenant_id = ?")
                 .param(tenant)
                 .query((rs, i) -> new StoredMemberRow(rs.getString(1), rs.getString(2),
-                        rs.getObject(3, LocalDate.class), rs.getString(4)))
+                        rs.getObject(3, LocalDate.class), rs.getString(4), rs.getString(5)))
                 .list();
+    }
+
+    public Map<String, Integer> memberRowsBySchema(String tenant) {
+        Map<String, Integer> out = new java.util.TreeMap<>();
+        jdbc.sql("SELECT schema_version, COUNT(*) FROM source_member_row WHERE tenant_id = ? GROUP BY schema_version")
+                .param(tenant)
+                .query((rs, i) -> out.put(rs.getString(1), rs.getInt(2)))
+                .list();
+        return out;
     }
 
     public List<ClaimRow> claims(String tenant) {

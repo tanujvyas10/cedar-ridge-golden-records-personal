@@ -25,6 +25,12 @@ app:
   seed:
     enabled: ${SEED_ON_STARTUP:true}
     tenant: ${SEED_TENANT:cedar-ridge}
+    # Also seed the Northstar v2 overlap sample (only if the v2 reader is enabled).
+    include-v2: ${SEED_INCLUDE_V2:true}
+  ingest:
+    # Northstar member export v2 reader. false = v2 uploads get 400 and stored v2 rows are left out
+    # of the merge on the next recompute (POST /admin/recompute). Rollback switch.
+    v2-enabled: ${V2_READER_ENABLED:true}
   # Tenant whose aggregate status is shown at GET /admin/status without a key. Blank disables it.
   public-status-tenant: ${PUBLIC_STATUS_TENANT:cedar-ridge}
   # Shown on the index page so reviewers can try keyed endpoints. Blank hides it.

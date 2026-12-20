@@ -44,7 +44,8 @@ public class AdminController {
                 "POST /v1/outcomes",
                 "POST /v1/ingest/members",
                 "POST /v1/ingest/claims",
-                "POST /admin/replay-seed"));
+                "POST /admin/replay-seed",
+                "POST /admin/recompute"));
         return body;
     }
 
@@ -54,6 +55,7 @@ public class AdminController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("tenant", tenant);
         body.put("counts", store.counts(tenant));
+        body.put("source_member_rows_by_schema", store.memberRowsBySchema(tenant));
         body.put("last_merge", store.lastMergeRun(tenant).orElse(null));
         body.put("recent_ingest_runs", store.recentBatches(tenant, 10));
         body.put("dead_letters", store.deadLetters(tenant, 10));

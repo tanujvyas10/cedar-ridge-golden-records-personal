@@ -25,7 +25,7 @@ public class IngestController {
         this.seed = seed;
     }
 
-    /** Body is one page of the member export exactly as GET /v1/members?page=N returns it. */
+    /** Body is one page of the member export, v1 ({snapshot_date, data}) or v2 ({schemaVersion, extractedAt, members}). */
     @PostMapping("/v1/ingest/members")
     public IngestResult members(@RequestAttribute(ApiKeyAuthFilter.TENANT_ATTR) String tenant,
                                 @RequestParam(value = "source", defaultValue = "api-upload") String source,
@@ -38,6 +38,16 @@ public class IngestController {
                                @RequestParam(value = "source", defaultValue = "api-upload") String source,
                                @RequestBody JsonNode body) {
         return ingest.ingestClaims(tenant, source, body);
+    }
+
+    /**
+     * Rebuilds the caller's golden records from stored rows. Run after flipping
+     * V2_READER_ENABLED so v2 rows are included again or excluded (rollback). Idempotent.
+     */
+    @PostMapping("/admin/recompute")
+    public java.util.Map<String, String> recompute(@RequestAttribute(ApiKeyAuthFilter.TENANT_ATTR) String tenant) {
+        ingest.recomputeNow(tenant);
+        return java.util.Map.of("status", "recomputed");
     }
 
     /** Replays the bundled export files into the caller's tenant. Safe to call repeatedly. */

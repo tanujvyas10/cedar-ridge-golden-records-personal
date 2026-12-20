@@ -19,6 +19,8 @@ Deploy (Fly.io): `fly launch --copy-config --no-deploy` (pick a unique app name)
 | `API_KEYS` | two demo keys | `key:tenant,key:tenant`; the key decides the tenant |
 | `DATABASE_URL` | H2 file `./data/golden` | JDBC URL; Postgres works with the same migrations |
 | `SEED_ON_STARTUP` / `SEED_TENANT` | `true` / `cedar-ridge` | load the bundled exports at boot (idempotent) |
+| `V2_READER_ENABLED` | `true` | Northstar export v2 reader. `false` = v2 uploads get 400 and stored v2 rows are left out of the next recompute (rollback switch) |
+| `SEED_INCLUDE_V2` | `true` | also seed `members_v2_overlap.json` at boot |
 | `PUBLIC_STATUS_TENANT` | `cedar-ridge` | tenant shown at `GET /admin/status` without a key; blank requires a key |
 | `PUBLIC_DEMO_KEY` | `demo-cedar-ridge-key` | demo key shown on `/`; blank hides it |
 
@@ -38,6 +40,7 @@ Everything else needs the `X-API-Key` header.
 | `POST /v1/ingest/claims` | Claims feed |
 | `GET /admin/status` | Ingest counts, last merge, recent runs, dead letters, data-quality flag counts, worklist sizes. Aggregates only. Public for the demo tenant; with a key it shows the key's tenant |
 | `POST /admin/replay-seed` | Re-ingest the bundled files to prove replays are no-ops |
+| `POST /admin/recompute` | Rebuild the tenant's golden records from stored rows (run after flipping `V2_READER_ENABLED`). Idempotent |
 
 ```bash
 H='X-API-Key: demo-cedar-ridge-key'
@@ -77,6 +80,45 @@ Outcomes are deduplicated by `Idempotency-Key`, or by a hash of member + time + 
 **Tenancy:** the tenant comes only from the API key. Every table has `tenant_id` in its keys and unique constraints, and every query is tenant-scoped. There is no endpoint that takes a tenant parameter.
 
 **Logs:** structured JSON (logstash format) with only tenant, batch IDs and counts. Error responses never echo payloads. Rows that fail validation go to `dead_letter` (idempotent) instead of failing the batch.
+
+## Northstar export v2 (Stage 3)
+
+`POST /v1/ingest/members` now takes either export version, unchanged URL and response:
+
+- v1: `{snapshot_date, data: [...]}`
+- v2: `{schemaVersion: "2.x", extractedAt, members: [...]}`
+
+Each row is detected on its own (`memberId` vs `mbr_id`), so one drop can mix both. v2 rows are stored as received, with `schema_version = 'v2'` (Flyway `V2`). On every recompute they are mapped to the v1 field shape by `V2MemberAdapter`, then go through the same normalizer and merge. The mapping is:
+
+- `riskScore` (a string) becomes a number. A non-decimal value is dead-lettered.
+- `consent.outreach`: `revoked` → opted out, `granted` → not opted out, missing → unrecorded. Any other value is treated as opted out.
+- `deceasedOn` → deceased.
+- `extractedAt` → snapshot date, taken as the UTC calendar date.
+
+v1 row hashes keep their old scope, so rows stored before v2 existed still dedupe. Nothing already stored was rewritten.
+
+**ID collision found in the sample.** All 4 IDs that appear in both versions (720246, 316610, 431684, 530524) name a different person in v2: last name and birth year both differ. "Newest extract wins" would have replaced 4 people on Jackson D.'s list with strangers, and moved one of them to Brooks T. So during the overlap, **v1 is the identity anchor for an ID**:
+
+- A v2 row that agrees with v1 on last name, birth year and a compatible first name merges into the same golden record. It does not create a duplicate, and its newer values win.
+- A v2 row that names someone else is quarantined. It is not merged and overrides nothing, and the golden record gets the flag `v2_row_identity_mismatch_quarantined`, which is counted on `/admin/status`.
+- If a quarantined row carries revoked consent or a death notice, the ID is held from outreach. The reason is `v2_restriction_held_pending_identity_review`. We cannot tell whose signal it is, and holding a call can be undone, while calling a deceased member's family cannot. This affects 316610 and 530524.
+- The two v2-only members (900417, 900418) become new golden records.
+
+Net effect on Monday's lists:
+
+- Jackson D. loses the 2 held members.
+- Dube N. and Farouk S. each gain 1 new member.
+- Every other entry, score and order is unchanged. This is asserted in `V2MigrationIntegrationTest`.
+
+### Runbook: v1 shut-off and rollback
+
+1. **Overlap (now).** Both versions are accepted, with `V2_READER_ENABLED=true`. Each day, check `/admin/status` → `data_quality_flags.v2_row_identity_mismatch_quarantined` and send any IDs flagged there to Northstar.
+2. **v1 endpoint retired.** No code change is needed. v1 uploads simply stop. Existing v1 rows stay stored and stay the identity anchor. `source_member_rows_by_schema` should show only `v2` growing.
+3. **Before trusting v2 alone,** resolve every quarantined ID with Northstar (reissued or re-keyed IDs?). Until that is done, those IDs keep their v1 data and do not pick up v2 updates.
+4. **Rollback.**
+   1. Set `fly secrets set V2_READER_ENABLED=false`; the app restarts.
+   2. Run `POST /admin/recompute` for each tenant. Golden records return to exactly the v1-only state, with v2 rows kept but ignored. This was verified: 112 goldens and 13 do-not-contact, back from 114 and 15.
+   3. To re-enable, set the flag back to `true` and recompute. Nothing is deleted, so it is reversible both ways.
 
 ## Data issues found
 

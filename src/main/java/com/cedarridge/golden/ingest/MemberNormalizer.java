@@ -36,6 +36,15 @@ public final class MemberNormalizer {
     public record Rejected(String reason) implements Result {
     }
 
+    /** Normalizes a stored row of the given schema version; v2 rows are mapped to the v1 shape first. */
+    public static Result normalize(JsonNode raw, LocalDate snapshotDate, String rowHash, String schemaVersion) {
+        if (MemberRow.V2.equals(schemaVersion)) {
+            Result r = normalize(V2MemberAdapter.toV1Shape(raw), snapshotDate, rowHash);
+            return r instanceof Accepted a ? new Accepted(a.row().withSchemaVersion(MemberRow.V2)) : r;
+        }
+        return normalize(raw, snapshotDate, rowHash);
+    }
+
     public static Result normalize(JsonNode raw, LocalDate snapshotDate, String rowHash) {
         String memberId = text(raw, "mbr_id");
         if (memberId == null) {
