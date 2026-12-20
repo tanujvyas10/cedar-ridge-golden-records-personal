@@ -4,6 +4,7 @@ import com.cedarridge.golden.auth.ApiKeyAuthFilter;
 import com.cedarridge.golden.store.GoldenStore;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,19 +19,26 @@ public class AdminController {
 
     private final GoldenStore store;
     private final ObjectMapper mapper;
+    private final String demoKey;
 
-    public AdminController(GoldenStore store, ObjectMapper mapper) {
+    public AdminController(GoldenStore store, ObjectMapper mapper, @Value("${app.public-demo-key:}") String demoKey) {
         this.store = store;
         this.mapper = mapper;
+        this.demoKey = demoKey;
     }
 
     @GetMapping("/")
     public Map<String, Object> index() {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("service", "cedar-ridge-golden-records");
-        body.put("public", List.of("/healthz", "/readyz", "/actuator/prometheus"));
+        body.put("public", List.of("/healthz", "/readyz", "/admin/status", "/actuator/prometheus"));
+        if (!demoKey.isBlank()) {
+            body.put("demo_api_key", demoKey + " (synthetic data only; send as X-API-Key header)");
+            body.put("try", List.of(
+                    "curl -H 'X-API-Key: " + demoKey + "' <this-url>/v1/members/SYN-M-206419",
+                    "curl -H 'X-API-Key: " + demoKey + "' '<this-url>/v1/worklist?care_manager=Jackson%20D.&limit=5'"));
+        }
         body.put("requires_X-API-Key", List.of(
-                "GET /admin/status",
                 "GET /v1/members/{member_id}",
                 "GET /v1/worklist?care_manager=Dube%20N.",
                 "POST /v1/outcomes",

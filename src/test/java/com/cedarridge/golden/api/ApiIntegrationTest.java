@@ -134,9 +134,20 @@ class ApiIntegrationTest {
     @Test
     void requestsWithoutAValidKeyAreRejected() throws Exception {
         call(get("/v1/members/SYN-M-070894"), null, 401);
+        call(get("/v1/worklist").param("care_manager", "Jackson D."), null, 401);
+        call(post("/admin/replay-seed"), null, 401);
         call(get("/admin/status"), "wrong-key", 401);
         call(get("/healthz"), null, 200);
         call(get("/readyz"), null, 200);
+    }
+
+    @Test
+    void statusViewIsPublicAndShowsOnlyAggregates() throws Exception {
+        JsonNode status = call(get("/admin/status"), null, 200);
+        assertThat(status.get("tenant").asText()).isEqualTo("cedar-ridge");
+        assertThat(status.get("counts").get("golden_records").asInt()).isEqualTo(112);
+        assertThat(status.toString()).doesNotContain("SYN-M-", "555-01", "Ibarra");
+        assertThat(call(get("/admin/status"), OTHER_KEY, 200).get("tenant").asText()).isEqualTo("other-tenant");
     }
 
     @Test

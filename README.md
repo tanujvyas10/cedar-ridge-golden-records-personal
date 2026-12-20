@@ -8,7 +8,7 @@ A backend service that ingests Cedar Ridge member exports and merges them into g
 
 ```bash
 mvn spring-boot:run                     # http://localhost:8080, bundled exports auto-load
-mvn test                                # 46 tests: merge, idempotency, priority, opt-out, tenancy
+mvn test                                # 47 tests: merge, idempotency, priority, opt-out, tenancy
 docker build -t golden . && docker run -p 8080:8080 golden
 ```
 
@@ -19,12 +19,14 @@ Deploy (Fly.io): `fly launch --copy-config --no-deploy` (pick a unique app name)
 | `API_KEYS` | two demo keys | `key:tenant,key:tenant`; the key decides the tenant |
 | `DATABASE_URL` | H2 file `./data/golden` | JDBC URL; Postgres works with the same migrations |
 | `SEED_ON_STARTUP` / `SEED_TENANT` | `true` / `cedar-ridge` | load the bundled exports at boot (idempotent) |
+| `PUBLIC_STATUS_TENANT` | `cedar-ridge` | tenant shown at `GET /admin/status` without a key; blank requires a key |
+| `PUBLIC_DEMO_KEY` | `demo-cedar-ridge-key` | demo key shown on `/`; blank hides it |
 
 Demo keys guard synthetic data only. `demo-cedar-ridge-key` is the `cedar-ridge` tenant. `demo-other-tenant-key` is an empty tenant, there to demonstrate isolation.
 
 ## API
 
-Public: `GET /` (index), `/healthz`, `/readyz` (includes the DB check), `/actuator/prometheus`.
+Public (open in a browser, no key): `GET /` (index with the demo key and example calls), `/healthz`, `/readyz` (includes the DB check), `GET /admin/status` (aggregates only), `/actuator/prometheus`.
 Everything else needs the `X-API-Key` header.
 
 | Endpoint | Purpose |
@@ -34,7 +36,7 @@ Everything else needs the `X-API-Key` header.
 | `POST /v1/outcomes` | Record an outreach outcome (`reached`, `voicemail`, `no_answer`, `wrong_number`, `opted_out`). Optional `Idempotency-Key` header |
 | `POST /v1/ingest/members` | One export page, exactly as `GET /v1/members?page=N` returns it |
 | `POST /v1/ingest/claims` | Claims feed |
-| `GET /admin/status` | Ingest counts, last merge, recent runs, dead letters, data-quality flag counts, worklist sizes. Aggregates only |
+| `GET /admin/status` | Ingest counts, last merge, recent runs, dead letters, data-quality flag counts, worklist sizes. Aggregates only. Public for the demo tenant; with a key it shows the key's tenant |
 | `POST /admin/replay-seed` | Re-ingest the bundled files to prove replays are no-ops |
 
 ```bash
@@ -69,6 +71,8 @@ Outcomes are deduplicated by `Idempotency-Key`, or by a hash of member + time + 
 - `call`
 - `verify_phone` (last outcome was `wrong_number`)
 - `find_contact_info` (no dialable phone)
+
+**Auth (why API keys):** callers are care-management agents and apps, i.e. machine-to-machine, so a per-tenant API key in `X-API-Key` is the simplest scheme that also carries the tenant. Keys are compared in constant time, and a missing or wrong key gets `401`. Only aggregate, non-identifying views are public, so reviewers can open the deployed link without signing in. OAuth/JWT with scopes and per-user identity is the production path.
 
 **Tenancy:** the tenant comes only from the API key. Every table has `tenant_id` in its keys and unique constraints, and every query is tenant-scoped. There is no endpoint that takes a tenant parameter.
 
@@ -106,7 +110,7 @@ Outcomes are deduplicated by `Idempotency-Key`, or by a hash of member + time + 
 - A pull client for `GET /v1/members?page=N` that follows `next_page` and honours `429 Retry-After`. Files are pushed to the ingest endpoints instead.
 - A k8s manifest.
 - Incremental merge (full recompute per tenant is fine at this size).
-- Hashed and rotatable API keys.
+- Hashed and rotatable API keys, and roles (any valid key can currently call admin endpoints).
 - Workflows for reassigning care managers and for opting back in.
 - Managed Postgres in the deployed demo.
 

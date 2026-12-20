@@ -25,6 +25,10 @@ app:
   seed:
     enabled: ${SEED_ON_STARTUP:true}
     tenant: ${SEED_TENANT:cedar-ridge}
+  # Tenant whose aggregate status is shown at GET /admin/status without a key. Blank disables it.
+  public-status-tenant: ${PUBLIC_STATUS_TENANT:cedar-ridge}
+  # Shown on the index page so reviewers can try keyed endpoints. Blank hides it.
+  public-demo-key: ${PUBLIC_DEMO_KEY:demo-cedar-ridge-key}
 
 management:
   endpoints:

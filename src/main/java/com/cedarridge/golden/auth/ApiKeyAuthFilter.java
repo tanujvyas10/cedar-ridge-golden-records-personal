@@ -27,8 +27,11 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
     private static final String HEADER = "X-API-Key";
 
     private final Map<String, String> tenantsByKey = new HashMap<>();
+    private final String publicStatusTenant;
 
-    public ApiKeyAuthFilter(@Value("${app.api-keys}") String apiKeys) {
+    public ApiKeyAuthFilter(@Value("${app.api-keys}") String apiKeys,
+                            @Value("${app.public-status-tenant:}") String publicStatusTenant) {
+        this.publicStatusTenant = publicStatusTenant.isBlank() ? null : publicStatusTenant.trim();
         for (String pair : apiKeys.split(",")) {
             String[] parts = pair.trim().split(":", 2);
             if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
@@ -49,7 +52,12 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String tenant = resolve(request.getHeader(HEADER));
+        String presented = request.getHeader(HEADER);
+        String tenant = resolve(presented);
+        // The status view holds aggregate counts only, so reviewers can open it in a browser without a key.
+        if (presented == null && publicStatusTenant != null && isPublicStatusRequest(request)) {
+            tenant = publicStatusTenant;
+        }
         if (tenant == null) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
@@ -58,6 +66,10 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         }
         request.setAttribute(TENANT_ATTR, tenant);
         chain.doFilter(request, response);
+    }
+
+    private static boolean isPublicStatusRequest(HttpServletRequest request) {
+        return "GET".equals(request.getMethod()) && "/admin/status".equals(request.getRequestURI());
     }
 
     private String resolve(String presented) {
