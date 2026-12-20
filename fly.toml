@@ -1,6 +1,6 @@
-# Rename `app` to something unique before `fly launch --copy-config` / `fly deploy`.
-app = "cedar-ridge-golden-records"
-primary_region = "bom"
+# Deployed at https://cedar-ridge-golden-tanujvyas10.fly.dev
+app = "cedar-ridge-golden-tanujvyas10"
+primary_region = "sin"
 
 [build]
   dockerfile = "Dockerfile"
