@@ -8,7 +8,7 @@ A backend service that ingests Cedar Ridge member exports and merges them into g
 
 ```bash
 mvn spring-boot:run                     # http://localhost:8080, bundled exports auto-load
-mvn test                                # 47 tests: merge, idempotency, priority, opt-out, tenancy
+mvn test                                # 63 tests: merge, idempotency, concurrency, priority, opt-out, claims, tenancy
 docker build -t golden . && docker run -p 8080:8080 golden
 ```
 
@@ -104,6 +104,14 @@ Outcomes are deduplicated by `Idempotency-Key`, or by a hash of member + time + 
 - **Higher `risk_score` means riskier**, per the metadata.
 - **Phones are US-only.** A missing area code is never guessed.
 - **Conflicting care managers:** the member is assigned to the top-ranked source's manager, and the conflict is flagged for review.
+
+## What is not tested
+
+- Restart persistence of the H2 file, and running the migrations on real Postgres.
+- Readiness returning 503 while the database is down.
+- Prometheus metric values (the endpoint is exposed, the numbers are not asserted).
+- An automated check that logs never contain member data (verified by grepping test and runtime logs, not enforced by a test).
+- Concurrency across multiple instances: the per-tenant lock is in-process, so this relies on the unique constraints.
 
 ## What I cut
 

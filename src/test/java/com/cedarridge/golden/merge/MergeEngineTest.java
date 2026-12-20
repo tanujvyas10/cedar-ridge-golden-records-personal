@@ -147,6 +147,50 @@ class MergeEngineTest {
     }
 
     @Test
+    void sameInstantInDifferentOffsetsIsATieResolvedByLowestIdInAnyOrder() {
+        MemberRow stan = row("SYN-M-371404", "Stan", "Juarez", 1948, "+14045550125", "Dube N.", 2.76,
+                List.of("COL-E"), "2026-09-27T22:34:00Z", OptOut.UNRECORDED);
+        MemberRow stanley = row("SYN-M-064905", "Stanley", "Juarez", 1948, "+14045550125", "Farouk S.", 2.76,
+                List.of("COL-E"), "2026-09-27T16:34:00-06:00", OptOut.UNRECORDED);
+
+        GoldenMember a = engine.merge(List.of(stan, stanley), List.of(), List.of()).getFirst();
+        GoldenMember b = engine.merge(List.of(stanley, stan), List.of(), List.of()).getFirst();
+
+        assertThat(a).isEqualTo(b);
+        assertThat(a.goldenId()).isEqualTo("SYN-M-064905");
+        assertThat(a.careManager()).isEqualTo("Farouk S.");
+        assertThat(a.provenance()).containsEntry("care_manager", "SYN-M-064905");
+        assertThat(a.lastContactAt()).isEqualTo(Instant.parse("2026-09-27T22:34:00Z"));
+        GoldenMember.Conflict cm = a.conflicts().stream().filter(c -> c.field().equals("care_manager")).findFirst().orElseThrow();
+        assertThat(cm.valuesByMemberId()).containsEntry("SYN-M-064905", "Farouk S.").containsEntry("SYN-M-371404", "Dube N.");
+    }
+
+    @Test
+    void claimsAttachToTheMergedRecordAndNeverCloseGaps() {
+        ClaimRow eyeExam = new ClaimRow("SYN-M-206419", "EYE-EXAM", LocalDate.parse("2026-11-20"),
+                LocalDate.parse("2026-12-05"), "informational");
+
+        GoldenMember g = engine.merge(List.of(kate(), katherine()), List.of(), List.of(eyeExam)).getFirst();
+
+        assertThat(g.recentClaims()).containsExactly(eyeExam);
+        assertThat(g.openGaps()).containsExactly("COL-E", "EED", "GSD");
+    }
+
+    @Test
+    void laterContactOutcomeNeverReversesAnOptOut() {
+        MemberRow member = row("SYN-M-1", "Ana", "Zamora", 1970, "+14045550165", "Dube N.", 2, List.of("EED"),
+                null, OptOut.NOT_OPTED_OUT);
+        List<OutcomeEvent> outcomes = List.of(
+                new OutcomeEvent("SYN-M-1", Instant.parse("2026-11-01T10:00:00Z"), OutcomeEvent.OPTED_OUT),
+                new OutcomeEvent("SYN-M-1", Instant.parse("2026-12-01T10:00:00Z"), "reached"));
+
+        GoldenMember g = engine.merge(List.of(member), outcomes, List.of()).getFirst();
+
+        assertThat(g.contactability().doNotContact()).isTrue();
+        assertThat(g.lastContactOutcome()).isEqualTo("reached");
+    }
+
+    @Test
     void firstNameCompatibility() {
         assertThat(MergeEngine.firstNamesCompatible("Kate", "Katherine")).isTrue();
         assertThat(MergeEngine.firstNamesCompatible("Cliff", "Clifford")).isTrue();
