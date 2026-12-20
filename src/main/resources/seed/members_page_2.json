@@ -1,0 +1,290 @@
+{
+ "snapshot_date": "2026-12-10",
+ "page": 2,
+ "page_size": 100,
+ "total_pages": 2,
+ "next_page": null,
+ "data": [
+  {
+   "mbr_id": "SYN-M-912206",
+   "first_name": "Irene",
+   "last_name": "Ashby",
+   "sex": "M",
+   "birth_year": 1962,
+   "preferred_language": "en",
+   "phone": "(404) 555-0155",
+   "care_manager": "Alvarez R.",
+   "risk_score": 0.61,
+   "open_gaps": [
+    "GSD",
+    "COL-E"
+   ],
+   "last_contact_at": "2026-09-01T17:09:00-05:00",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "yes",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-531110",
+   "first_name": "Marisol",
+   "last_name": "Montalvo",
+   "sex": "M",
+   "birth_year": 1957,
+   "preferred_language": "en",
+   "phone": "(404) 555-0190",
+   "care_manager": "Brooks T.",
+   "risk_score": 1.44,
+   "open_gaps": [
+    "EED",
+    "GSD"
+   ],
+   "last_contact_at": "2026-11-28T19:48:00Z",
+   "last_contact_outcome": "reached",
+   "outreach_opt_out": "no",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-612532",
+   "first_name": "Darnell",
+   "last_name": "Yarbrough",
+   "sex": "F",
+   "birth_year": 1980,
+   "preferred_language": "es",
+   "phone": "(404) 555-0155",
+   "care_manager": "Dube N.",
+   "risk_score": 0.63,
+   "open_gaps": [
+    "GSD",
+    "EED"
+   ],
+   "last_contact_at": "2026-11-25T17:57:00Z",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-714144",
+   "first_name": "Marisol",
+   "last_name": "Thibodeaux",
+   "sex": "M",
+   "birth_year": 1947,
+   "preferred_language": "es",
+   "phone": "(404) 555-0131",
+   "care_manager": "Jackson D.",
+   "risk_score": 1.62,
+   "open_gaps": [
+    "COL-E"
+   ],
+   "last_contact_at": "2026-10-31T18:15:00Z",
+   "last_contact_outcome": "wrong_number",
+   "outreach_opt_out": "",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-765305",
+   "first_name": "Yolanda",
+   "last_name": "Bautista",
+   "sex": "F",
+   "birth_year": 1948,
+   "preferred_language": "zh",
+   "phone": "(404) 555-0125",
+   "care_manager": "Farouk S.",
+   "risk_score": 1.99,
+   "open_gaps": [
+    "COL-E"
+   ],
+   "last_contact_at": null,
+   "last_contact_outcome": null,
+   "outreach_opt_out": "TRUE",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-730235",
+   "first_name": "Patricia",
+   "last_name": "Ellsworth",
+   "sex": "M",
+   "birth_year": 1958,
+   "preferred_language": "es",
+   "phone": "(404) 555-0139",
+   "care_manager": "Alvarez R.",
+   "risk_score": 2.55,
+   "open_gaps": [
+    "COL-E"
+   ],
+   "last_contact_at": "2026-11-05T17:10:00Z",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-873446",
+   "first_name": "Curtis",
+   "last_name": "Zamora",
+   "sex": "F",
+   "birth_year": 1960,
+   "preferred_language": "en",
+   "phone": "(404) 555-0111",
+   "care_manager": "Engström K.",
+   "risk_score": 2.82,
+   "open_gaps": [
+    "EED",
+    "COL-E",
+    "GSD"
+   ],
+   "last_contact_at": "2026-10-21T21:26:00Z",
+   "last_contact_outcome": "no_answer",
+   "outreach_opt_out": "",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-265108",
+   "first_name": "Darnell",
+   "last_name": "Ellsworth",
+   "sex": "F",
+   "birth_year": 1967,
+   "preferred_language": "es",
+   "phone": "(404) 555-0103",
+   "care_manager": "Jackson D.",
+   "risk_score": 3.02,
+   "open_gaps": [
+    "COL-E",
+    "GSD"
+   ],
+   "last_contact_at": "2026-09-23T23:31:00Z",
+   "last_contact_outcome": "no_answer",
+   "outreach_opt_out": "0",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-439400",
+   "first_name": "Vernon",
+   "last_name": "Nakashima",
+   "sex": "M",
+   "birth_year": 1947,
+   "preferred_language": "en",
+   "phone": "(404) 555-0194",
+   "care_manager": "Engström K.",
+   "risk_score": 2.46,
+   "open_gaps": [
+    "COL-E"
+   ],
+   "last_contact_at": "2026-09-29T22:05:00Z",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "no",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-042245",
+   "first_name": "Raymond",
+   "last_name": "Gutierrez",
+   "sex": "F",
+   "birth_year": 1974,
+   "preferred_language": "en",
+   "phone": "(404) 555-0112",
+   "care_manager": "Dube N.",
+   "risk_score": 1.88,
+   "open_gaps": [
+    "EED",
+    "GSD"
+   ],
+   "last_contact_at": null,
+   "last_contact_outcome": null,
+   "outreach_opt_out": "no",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-795646",
+   "first_name": "Lucia",
+   "last_name": "Iverson",
+   "sex": "F",
+   "birth_year": 1960,
+   "preferred_language": "en",
+   "phone": "(404) 555-0170",
+   "care_manager": "Brooks T.",
+   "risk_score": 2,
+   "open_gaps": [
+    "COL-E",
+    "EED"
+   ],
+   "last_contact_at": null,
+   "last_contact_outcome": null,
+   "outreach_opt_out": "Y",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-828468",
+   "first_name": "Yolanda",
+   "last_name": "Ellsworth",
+   "sex": "M",
+   "birth_year": 1973,
+   "preferred_language": "en",
+   "phone": "(404) 555-01",
+   "care_manager": "Engström K.",
+   "risk_score": 3.9,
+   "open_gaps": [
+    "GSD"
+   ],
+   "last_contact_at": "2026-11-04T17:04:00Z",
+   "last_contact_outcome": "reached",
+   "outreach_opt_out": "0",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-070532",
+   "first_name": "Hiroshi",
+   "last_name": "Abernathy",
+   "sex": "F",
+   "birth_year": 1975,
+   "preferred_language": "en",
+   "phone": "(404) 555-0118",
+   "care_manager": "Dube N.",
+   "risk_score": 3.71,
+   "open_gaps": [
+    "EED",
+    "GSD"
+   ],
+   "last_contact_at": null,
+   "last_contact_outcome": null,
+   "outreach_opt_out": "no",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-977614",
+   "first_name": "Michael",
+   "last_name": "Nakashima",
+   "sex": "F",
+   "birth_year": 1949,
+   "preferred_language": "en",
+   "phone": "(404) 555-0114",
+   "care_manager": "Farouk S.",
+   "risk_score": 2.52,
+   "open_gaps": [
+    "COL-E"
+   ],
+   "last_contact_at": "2026-11-24T15:22:00-05:00",
+   "last_contact_outcome": "wrong_number",
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  },
+  {
+   "mbr_id": "SYN-M-509930",
+   "first_name": "Mei-Ling",
+   "last_name": "Nakashima",
+   "sex": "F",
+   "birth_year": 1957,
+   "preferred_language": "en",
+   "phone": "(404) 555-0135",
+   "care_manager": "Engström K.",
+   "risk_score": 0.56,
+   "open_gaps": [
+    "COL-E",
+    "GSD",
+    "EED"
+   ],
+   "last_contact_at": "2026-11-16T23:31:00Z",
+   "last_contact_outcome": "no_answer",
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  }
+ ]
+}
